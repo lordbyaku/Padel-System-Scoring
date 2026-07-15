@@ -6,9 +6,7 @@ REM ============================================
 
 setlocal enabledelayedexpansion
 
-REM ---- Configuration ----
 set "REPO_URL=https://github.com/lordbyaku/Padel-System-Scoring.git"
-set "BRANCH=main"
 
 echo ============================================
 echo  Maple Padel Scoring SPA - Git Sync
@@ -44,15 +42,43 @@ if %errorlevel% neq 0 (
     echo [INFO] Remote origin already configured.
 )
 
+REM Auto-detect current branch name
+for /f "tokens=*" %%i in ('git rev-parse --abbrev-ref HEAD') do set "CUR_BRANCH=%%i"
+echo [INFO] Current branch: !CUR_BRANCH!
+
+REM Count commits to see if this is a fresh repo
+for /f %%i in ('git rev-list --count HEAD 2^>nul') do set "COMMIT_COUNT=%%i"
+if not defined COMMIT_COUNT set "COMMIT_COUNT=0"
+
+if !COMMIT_COUNT! equ 0 (
+    echo [INFO] No commits yet - creating initial commit...
+    git add -A
+    set /p COMMIT_MSG="Enter commit message (or press Enter for default): "
+    if "!COMMIT_MSG!"=="" set "COMMIT_MSG=Initial commit - Maple Padel Scoring SPA"
+    git commit -m "!COMMIT_MSG!"
+    if !errorlevel! neq 0 (
+        echo [ERROR] Commit failed.
+        pause
+        exit /b 1
+    )
+)
+
+REM Rename branch to 'main' if still on 'master'
+if "!CUR_BRANCH!"=="master" (
+    echo [INFO] Renaming branch 'master' to 'main'...
+    git branch -m master main
+    set "CUR_BRANCH=main"
+)
+
 echo.
-echo [INFO] Staging all files...
+echo [INFO] Staging files...
 git add -A
 
 echo.
 echo [INFO] Checking for changes to commit...
 git diff --cached --quiet
 if %errorlevel% equ 0 (
-    echo [WARN] No changes to commit.
+    echo [WARN] No new changes to commit.
 ) else (
     echo [INFO] Committing changes...
     set /p COMMIT_MSG="Enter commit message (or press Enter for default): "
@@ -61,8 +87,8 @@ if %errorlevel% equ 0 (
 )
 
 echo.
-echo [INFO] Pushing to GitHub (%BRANCH% branch)...
-git push -u origin %BRANCH%
+echo [INFO] Pushing to GitHub (!CUR_BRANCH! branch)...
+git push -u origin !CUR_BRANCH!
 if %errorlevel% equ 0 (
     echo.
     echo ======== SYNC COMPLETE ========
@@ -72,11 +98,13 @@ if %errorlevel% equ 0 (
 ) else (
     echo.
     echo [ERROR] Push failed. Possible reasons:
-    echo  - No internet connection
     echo  - Not authenticated with GitHub
-    echo  - Remote branch has diverged
+    echo  - Push rejected (remote has commits you don't have locally)
     echo.
-    echo Try pulling first, or check your GitHub credentials.
+    echo Options:
+    echo  1. git pull origin !CUR_BRANCH! --rebase   (to sync with remote)
+    echo  2. Check GitHub credentials / token
+    echo  3. Use SSH instead of HTTPS
 )
 
 echo.
