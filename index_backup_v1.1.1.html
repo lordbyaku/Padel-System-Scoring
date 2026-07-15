@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<title>Maple Padel Scoring</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --glass:rgba(255,255,255,.10);
+    --glass-strong:rgba(255,255,255,.16);
+    --glass-border:rgba(255,255,255,.28);
+    --amber:#FBBF24;
+    --amber-deep:#D97F0A;
+    --coral:#FB7185;
+    --coral-deep:#C13F58;
+    --live:#67E8F9;
+    --live-deep:#0891b2;
+    --text:#F8FAFC;
+    --text-dim:rgba(248,250,252,.68);
+    --text-faint:rgba(248,250,252,.4);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    min-height:100vh;
+    font-family:'Inter',sans-serif;
+    color:var(--text);
+    background:
+      radial-gradient(circle at 15% 20%, #7c3aed 0%, transparent 45%),
+      radial-gradient(circle at 85% 15%, #0ea5e9 0%, transparent 45%),
+      radial-gradient(circle at 25% 90%, #10b981 0%, transparent 45%),
+      radial-gradient(circle at 90% 85%, #db2777 0%, transparent 45%),
+      linear-gradient(160deg,#0f0c29 0%, #16213e 50%, #0f0c29 100%);
+    background-attachment:fixed;
+    padding:22px 14px 100px;
+    position:relative;
+    overflow-x:hidden;
+  }
+  .app{max-width:660px;margin:0 auto;position:relative;z-index:1;}
+
+  .glass{
+    background:var(--glass);
+    backdrop-filter:blur(20px) saturate(160%);
+    -webkit-backdrop-filter:blur(20px) saturate(160%);
+    border:1px solid var(--glass-border);
+    border-radius:22px;
+    box-shadow:0 8px 32px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.15);
+  }
+
+  header.glass{
+    text-align:center;padding:18px 16px;margin-bottom:16px;
+  }
+  .brand-logo{
+    display:block;margin:0 auto;
+    width:min(320px,78%);height:auto;
+    filter:drop-shadow(0 4px 14px rgba(0,0,0,.4));
+  }
+  header p{margin:8px 0 0;color:var(--text-dim);font-size:12px;letter-spacing:4px;text-transform:uppercase;font-weight:700;}
+
+  .toggles-row.glass{
+    display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap;
+    padding:10px 16px;margin-bottom:16px;font-size:12.5px;color:var(--text);
+  }
+  .toggle-group{display:flex;align-items:center;gap:8px;}
+  .switch{position:relative;width:42px;height:23px;flex-shrink:0;}
+  .switch input{opacity:0;width:0;height:0;}
+  .switch .track{position:absolute;inset:0;background:rgba(255,255,255,.2);border-radius:999px;cursor:pointer;transition:background .2s;}
+  .switch .track:before{content:"";position:absolute;left:3px;top:3px;width:17px;height:17px;background:var(--text);border-radius:50%;transition:transform .2s;}
+  .switch input:checked + .track{background:var(--amber);}
+  .switch input:checked + .track:before{transform:translateX(19px);}
+  .switch.tb-switch input:checked + .track{background:var(--live);}
+  .toggle-label b{color:var(--amber);}
+  .toggle-label.tb-label b{color:var(--live);}
+
+  .board.glass{padding:10px 8px 14px;margin-bottom:16px;}
+  table{width:100%;border-collapse:collapse;table-layout:fixed;}
+  thead th{
+    font-size:11.5px;letter-spacing:2px;text-transform:uppercase;
+    color:var(--text-dim);font-weight:700;padding:14px 6px 10px;
+  }
+  thead th:first-child{text-align:left;padding-left:16px;}
+  thead th.points-head{color:var(--live);}
+  tbody td{
+    padding:18px 6px;text-align:center;
+    border-top:1px solid rgba(255,255,255,.12);
+  }
+  tr.team-a td{border-left:4px solid var(--amber);}
+  tr.team-b td{border-left:4px solid var(--coral);}
+  td.name-cell{text-align:left;padding-left:14px;}
+
+  .name-wrap{display:flex;align-items:flex-start;gap:7px;}
+  .server-dot{
+    width:10px;height:10px;border-radius:50%;margin-top:6px;
+    background:rgba(255,255,255,.18);flex-shrink:0;cursor:pointer;
+    transition:background .2s, box-shadow .2s;
+  }
+  tr.team-a .server-dot.active{background:var(--amber);box-shadow:0 0 10px var(--amber);}
+  tr.team-b .server-dot.active{background:var(--coral);box-shadow:0 0 10px var(--coral);}
+
+  .name-input{
+    background:transparent;border:none;border-bottom:1px solid rgba(255,255,255,.3);
+    color:var(--text);font-family:'Inter',sans-serif;font-weight:800;
+    font-size:16px;padding:4px 2px;width:100%;max-width:220px;
+    resize:none;overflow:hidden;line-height:1.3;
+    word-wrap:break-word;overflow-wrap:break-word;
+  }
+  .name-input:focus{outline:none;border-bottom-color:var(--amber);}
+
+  .set-cell{
+    font-family:'Anton',sans-serif;font-size:26px;
+    color:rgba(255,255,255,.25);
+    text-shadow:
+      0 1px 0 rgba(255,255,255,.15),
+      0 -1px 0 rgba(0,0,0,.6),
+      0 2px 6px rgba(0,0,0,.4);
+  }
+  .set-cell.done{
+    color:#e2e8f0;
+    text-shadow:
+      0 1px 0 rgba(255,255,255,.35),
+      0 2px 0 rgba(200,200,200,.2),
+      0 -1px 0 rgba(0,0,0,.7),
+      0 2px 8px rgba(0,0,0,.5),
+      0 0 14px rgba(255,255,255,.08);
+  }
+  .set-cell.live{
+    color:#fff;
+    position:relative;
+    text-shadow:
+      0 1px 0 rgba(103,232,249,.8),
+      0 2px 0 rgba(8,145,178,.5),
+      0 -1px 0 rgba(0,0,0,.8),
+      0 2px 10px rgba(103,232,249,.4),
+      0 0 20px rgba(103,232,249,.25),
+      0 4px 16px rgba(0,0,0,.4);
+  }
+  .set-cell.live:after{
+    content:"";position:absolute;top:6px;right:10px;width:6px;height:6px;
+    background:var(--live);border-radius:50%;animation:pulse 1.2s infinite;
+    box-shadow:0 0 8px var(--live), 0 0 16px rgba(103,232,249,.4);
+  }
+
+  .tb-cell{
+    font-family:'Anton',sans-serif;font-size:26px;
+    color:rgba(255,255,255,.18);
+    display:none;
+    text-shadow:
+      0 1px 0 rgba(255,255,255,.1),
+      0 -1px 0 rgba(0,0,0,.5);
+  }
+  .board.tie-break-active .tb-cell{display:table-cell;}
+  .board.tie-break-active th.tb-col{display:table-cell;}
+  th.tb-col{display:none;}
+  .tb-cell.tb-active{
+    color:#fff;
+    text-shadow:
+      0 1px 0 rgba(103,232,249,.8),
+      0 2px 0 rgba(8,145,178,.5),
+      0 -1px 0 rgba(0,0,0,.8),
+      0 2px 10px rgba(103,232,249,.4),
+      0 0 20px rgba(103,232,249,.25),
+      0 4px 16px rgba(0,0,0,.4);
+  }
+
+  .points-cell{
+    font-family:'Anton',sans-serif;
+    font-size:42px;color:#fff;
+    min-width:60px;
+    text-shadow:
+      0 1px 0 rgba(255,255,255,.9),
+      0 2px 0 rgba(103,232,249,.7),
+      0 3px 0 rgba(8,145,178,.6),
+      0 4px 0 rgba(0,0,0,.5),
+      0 5px 0 rgba(0,0,0,.4),
+      0 6px 8px rgba(0,0,0,.4),
+      0 0 20px rgba(103,232,249,.5),
+      0 0 40px rgba(103,232,249,.3),
+      0 0 60px rgba(103,232,249,.15),
+      0 0 80px rgba(124,58,237,.1);
+    background:linear-gradient(180deg, rgba(103,232,249,.08) 0%, rgba(124,58,237,.05) 100%);
+    border-radius:14px;padding:8px 4px;
+    border:1px solid rgba(103,232,249,.15);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.12),
+      inset 0 -1px 0 rgba(0,0,0,.2),
+      0 4px 16px rgba(0,0,0,.3),
+      0 0 24px rgba(103,232,249,.1);
+  }
+  .points-cell.hidden{
+    color:rgba(255,255,255,.15);
+    text-shadow:none;
+    background:none;border:none;box-shadow:none;
+  }
+  .points-cell.flip{animation:flap .35s ease;}
+  @keyframes flap{
+    0%{transform:rotateX(90deg);opacity:.3;}
+    60%{transform:rotateX(-12deg);opacity:1;}
+    100%{transform:rotateX(0);}
+  }
+  @keyframes pulse{0%,100%{opacity:1;} 50%{opacity:.25;}}
+
+  .leaves{display:flex;gap:3px;margin-top:4px;font-size:12px;}
+  .leaf-empty{color:rgba(255,255,255,.28);}
+
+  .status.glass{
+    margin:0 0 16px;text-align:center;
+    font-size:12.5px;letter-spacing:1.5px;text-transform:uppercase;
+    font-weight:700;color:var(--text-dim);
+    padding:11px 12px;border-radius:14px;
+    transition:color .2s;
+  }
+  .status.hot{color:var(--live);}
+  .status.match-over{
+    color:#1a1330;background:linear-gradient(135deg,var(--amber),var(--coral));
+    border:none;font-family:'Anton',sans-serif;font-size:16px;letter-spacing:1px;
+    -webkit-backdrop-filter:none;backdrop-filter:none;
+  }
+
+  .point-buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
+  .point-btn{
+    border:none;border-radius:12px;padding:10px 6px;
+    font-family:'Inter',sans-serif;font-size:12.5px;font-weight:700;letter-spacing:.3px;
+    color:#1a1330;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;gap:6px;
+    box-shadow:0 4px 14px rgba(0,0,0,.25);
+    transition:transform .08s, box-shadow .08s, opacity .15s;
+  }
+  .point-btn .plus{font-family:'Anton',sans-serif;font-size:15px;}
+  .point-btn span.tname{max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .point-btn:active{transform:translateY(2px);box-shadow:0 2px 6px rgba(0,0,0,.25);}
+  .point-btn.team-a{background:linear-gradient(180deg,var(--amber),var(--amber-deep));}
+  .point-btn.team-b{background:linear-gradient(180deg,var(--coral),var(--coral-deep));color:#fff;}
+  .point-btn:disabled{opacity:.35;cursor:not-allowed;box-shadow:none;transform:none;}
+
+  .controls{display:flex;gap:10px;margin-bottom:16px;}
+  .ctrl-btn{
+    flex:1;background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+    border:1px solid var(--glass-border);color:var(--text);
+    border-radius:12px;padding:11px 6px;font-size:12px;font-weight:600;
+    cursor:pointer;letter-spacing:.4px;
+  }
+  .ctrl-btn:hover{background:var(--glass-strong);}
+  .ctrl-btn:disabled{opacity:.35;cursor:not-allowed;}
+
+  .log-panel.glass{padding:16px 14px;}
+  .log-panel h3{
+    font-size:11px;letter-spacing:1.8px;text-transform:uppercase;
+    color:var(--text-dim);margin:0 0 10px;font-weight:700;
+  }
+  .log-list{list-style:none;margin:0;padding:0;max-height:180px;overflow-y:auto;}
+  .log-list li{
+    font-size:12.5px;color:var(--text-dim);
+    padding:8px 4px;border-bottom:1px solid rgba(255,255,255,.1);
+  }
+  .log-list li:first-child{color:var(--text);font-weight:600;}
+  .log-list:empty:before{
+    content:"Belum ada poin dicatat.";
+    display:block;padding:10px 4px;color:var(--text-faint);font-size:12.5px;
+  }
+
+  .export-fab{
+    position:fixed;right:18px;bottom:18px;z-index:10;
+    display:flex;align-items:center;gap:8px;
+    background:linear-gradient(135deg,#10b981,#0891b2);
+    color:#fff;border:1px solid rgba(255,255,255,.35);
+    padding:13px 18px;border-radius:999px;
+    font-family:'Inter',sans-serif;font-weight:700;font-size:13px;
+    cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.25);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    transition:transform .12s, box-shadow .12s;
+  }
+  .export-fab:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(0,0,0,.45);}
+  .export-fab:active{transform:translateY(0);}
+  .export-fab svg{width:16px;height:16px;flex-shrink:0;}
+
+  @media (max-width:380px){
+    .points-cell{font-size:32px;}
+    .set-cell{font-size:20px;}
+    .tb-cell{font-size:20px;}
+    .name-input{max-width:140px;font-size:13px;}
+    .export-fab span{display:none;}
+    .export-fab{padding:14px;border-radius:50%;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="glass">
+    <img class="brand-logo" src="LOGO MAPLE PADEL.png" alt="Logo Maple Padel">
+    <p>SYSTEM SCORING</p>
+  </header>
+
+  <div class="toggles-row glass">
+    <div class="toggle-group">
+      <label class="switch">
+        <input type="checkbox" id="goldenToggle">
+        <span class="track"></span>
+      </label>
+      <span class="toggle-label"><b>Golden Point</b> (40-40 menentukan)</span>
+    </div>
+    <div class="toggle-group">
+      <label class="switch tb-switch">
+        <input type="checkbox" id="tieBreakToggle">
+        <span class="track"></span>
+      </label>
+      <span class="toggle-label tb-label"><b>Tie-Break</b></span>
+    </div>
+  </div>
+
+  <div class="board glass" id="board">
+    <table>
+      <thead>
+        <tr>
+          <th>Tim</th>
+          <th>Set</th>
+          <th class="tb-col">TB</th>
+          <th class="points-head">Poin</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="team-a">
+          <td class="name-cell">
+            <div class="name-wrap">
+              <span class="server-dot" id="serverDotA" title="Tandai server"></span>
+              <textarea class="name-input" id="nameA" rows="1" maxlength="50">TIM A</textarea>
+            </div>
+            <div class="leaves" id="leavesA"></div>
+          </td>
+          <td class="set-cell" id="setA">0</td>
+          <td class="tb-cell" id="tbA">–</td>
+          <td class="points-cell" id="pointsA">0</td>
+        </tr>
+        <tr class="team-b">
+          <td class="name-cell">
+            <div class="name-wrap">
+              <span class="server-dot" id="serverDotB" title="Tandai server"></span>
+              <textarea class="name-input" id="nameB" rows="1" maxlength="50">TIM B</textarea>
+            </div>
+            <div class="leaves" id="leavesB"></div>
+          </td>
+          <td class="set-cell" id="setB">0</td>
+          <td class="tb-cell" id="tbB">–</td>
+          <td class="points-cell" id="pointsB">0</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="status glass" id="statusBanner">Pertandingan berlangsung</div>
+
+  <div class="point-buttons">
+    <button class="point-btn team-a" id="btnA"><span class="plus">+1</span><span class="tname" id="btnAName">TIM A</span></button>
+    <button class="point-btn team-b" id="btnB"><span class="plus">+1</span><span class="tname" id="btnBName">TIM B</span></button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl-btn" id="undoBtn">⤺ Undo Poin</button>
+    <button class="ctrl-btn" id="resetBtn">↺ Reset Pertandingan</button>
+  </div>
+
+  <div class="log-panel glass">
+    <h3>Riwayat Poin</h3>
+    <ul class="log-list" id="logList"></ul>
+  </div>
+
+</div>
+
+<button class="export-fab" id="exportBtn" title="Export hasil ke Excel">
+  <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <span>Export Excel</span>
+</button>
+
+<script>
+(function(){
+  const els = {
+    nameA: document.getElementById('nameA'),
+    nameB: document.getElementById('nameB'),
+    btnA: document.getElementById('btnA'),
+    btnB: document.getElementById('btnB'),
+    btnAName: document.getElementById('btnAName'),
+    btnBName: document.getElementById('btnBName'),
+    undoBtn: document.getElementById('undoBtn'),
+    resetBtn: document.getElementById('resetBtn'),
+    exportBtn: document.getElementById('exportBtn'),
+    goldenToggle: document.getElementById('goldenToggle'),
+    tieBreakToggle: document.getElementById('tieBreakToggle'),
+    statusBanner: document.getElementById('statusBanner'),
+    board: document.getElementById('board'),
+    pointsA: document.getElementById('pointsA'),
+    pointsB: document.getElementById('pointsB'),
+    leavesA: document.getElementById('leavesA'),
+    leavesB: document.getElementById('leavesB'),
+    serverDotA: document.getElementById('serverDotA'),
+    serverDotB: document.getElementById('serverDotB'),
+    logList: document.getElementById('logList'),
+    setA: document.getElementById('setA'),
+    setB: document.getElementById('setB'),
+    tbA: document.getElementById('tbA'),
+    tbB: document.getElementById('tbB')
+  };
+
+  function freshState(teamA, teamB, golden){
+    return {
+      teamA: teamA || 'TIM A',
+      teamB: teamB || 'TIM B',
+      golden: !!golden,
+      tieBreak: false,
+      server: 'A',
+      setsWon: { A: 0, B: 0 },
+      setHistory: [],
+      games: { A: 0, B: 0 },
+      points: { A: 0, B: 0 },
+      tieBreakPoints: { A: 0, B: 0 },
+      matchOver: false,
+      winner: null,
+      log: []
+    };
+  }
+
+  let state = freshState();
+  let undoStack = [];
+  let prevDisplay = { A: '0', B: '0', TBA: '', TBB: '' };
+
+  function teamName(t){
+    const v = (t === 'A' ? state.teamA : state.teamB).trim();
+    return v || (t === 'A' ? 'Tim A' : 'Tim B');
+  }
+
+  function snapshot(){
+    undoStack.push(JSON.stringify(state));
+    if (undoStack.length > 60) undoStack.shift();
+  }
+
+  function checkSetWin(a, b){
+    if (a >= 6 && a - b >= 2) return 'A';
+    if (b >= 6 && b - a >= 2) return 'B';
+    if (a === 7 && b === 6) return 'A';
+    if (b === 7 && a === 6) return 'B';
+    return null;
+  }
+
+  function pointsDisplay(){
+    if (state.tieBreak){
+      return { A: String(state.tieBreakPoints.A), B: String(state.tieBreakPoints.B) };
+    }
+    const labels = ['0','15','30','40'];
+    const a = state.points.A, b = state.points.B;
+    if (a >= 3 && b >= 3){
+      if (a === b) return { A: '40', B: '40' };
+      if (a > b) return { A: 'AD', B: '40' };
+      return { A: '40', B: 'AD' };
+    }
+    return { A: labels[a], B: labels[b] };
+  }
+
+  function willWinGame(t){
+    if (state.tieBreak) return false;
+    const o = t === 'A' ? 'B' : 'A';
+    const atDeuce = state.points.A >= 3 && state.points.B >= 3 && state.points.A === state.points.B;
+    if (state.golden && atDeuce) return true;
+    const p = state.points[t] + 1, q = state.points[o];
+    return p >= 4 && p - q >= 2;
+  }
+
+  function willWinSet(t){
+    const o = t === 'A' ? 'B' : 'A';
+    const gT = state.games[t] + 1, gO = state.games[o];
+    const aG = t === 'A' ? gT : gO, bG = t === 'A' ? gO : gT;
+    return checkSetWin(aG, bG) === t;
+  }
+
+  function willWinMatch(t){
+    return state.setsWon[t] + 1 >= 2;
+  }
+
+  function checkTieBreakWin(){
+    const a = state.tieBreakPoints.A, b = state.tieBreakPoints.B;
+    if (a >= 7 && a - b >= 2) return 'A';
+    if (b >= 7 && b - a >= 2) return 'B';
+    return null;
+  }
+
+  function addPoint(team){
+    if (state.matchOver) return;
+    snapshot();
+    const other = team === 'A' ? 'B' : 'A';
+
+    if (state.tieBreak){
+      state.tieBreakPoints[team]++;
+      const tbA = state.tieBreakPoints.A, tbB = state.tieBreakPoints.B;
+      state.log.unshift(`${teamName(team)} +1 TB (${tbA}-${tbB})`);
+
+      const tbWinner = checkTieBreakWin();
+      if (tbWinner){
+        state.games[tbWinner]++;
+        state.tieBreak = false;
+        state.tieBreakPoints = { A: 0, B: 0 };
+        state.points = { A: 0, B: 0 };
+        state.log.unshift(`Tie-Break dimenangkan ${teamName(tbWinner)}! (Game ${state.games.A}-${state.games.B})`);
+
+        const setW = checkSetWin(state.games.A, state.games.B);
+        if (setW){
+          state.setHistory.push({ A: state.games.A, B: state.games.B });
+          state.setsWon[setW]++;
+          state.games = { A: 0, B: 0 };
+          state.log.unshift(`Set untuk ${teamName(setW)} (Set ${state.setsWon.A}-${state.setsWon.B})`);
+          if (state.setsWon[setW] >= 2){
+            state.matchOver = true;
+            state.winner = setW;
+            state.log.unshift(`🏆 ${teamName(setW)} memenangkan pertandingan!`);
+          }
+        }
+      }
+      render();
+      return;
+    }
+
+    const atDeuce = state.points.A >= 3 && state.points.B >= 3 && state.points.A === state.points.B;
+    state.points[team]++;
+
+    let gameWinner = null;
+    let pointLog;
+    if (state.golden && atDeuce){
+      gameWinner = team;
+      pointLog = `${teamName(team)} memenangkan Golden Point! 🌟`;
+    } else {
+      const p = state.points[team], q = state.points[other];
+      if (p >= 4 && p - q >= 2) gameWinner = team;
+      const d = pointsDisplay();
+      pointLog = `${teamName(team)} +1 poin (${d.A}-${d.B})`;
+    }
+    state.log.unshift(pointLog);
+
+    if (gameWinner){
+      state.games[gameWinner]++;
+      state.points = { A: 0, B: 0 };
+      state.server = state.server === 'A' ? 'B' : 'A';
+      state.log.unshift(`Game untuk ${teamName(gameWinner)} (Game ${state.games.A}-${state.games.B})`);
+
+      const setW = checkSetWin(state.games.A, state.games.B);
+      if (setW){
+        state.setHistory.push({ A: state.games.A, B: state.games.B });
+        state.setsWon[setW]++;
+        state.games = { A: 0, B: 0 };
+        state.log.unshift(`Set untuk ${teamName(setW)} (Set ${state.setsWon.A}-${state.setsWon.B})`);
+        if (state.setsWon[setW] >= 2){
+          state.matchOver = true;
+          state.winner = setW;
+          state.log.unshift(`🏆 ${teamName(setW)} memenangkan pertandingan!`);
+        }
+      }
+    }
+    render();
+  }
+
+  function undo(){
+    if (!undoStack.length) return;
+    state = JSON.parse(undoStack.pop());
+    render();
+  }
+
+  function resetMatch(){
+    if (!confirm('Reset seluruh pertandingan? Riwayat poin akan dihapus.')) return;
+    state = freshState(state.teamA, state.teamB, state.golden);
+    undoStack = [];
+    prevDisplay = { A: '0', B: '0', TBA: '', TBB: '' };
+    render();
+  }
+
+  function toggleTieBreak(){
+    if (state.tieBreak){
+      state.tieBreak = false;
+      state.tieBreakPoints = { A: 0, B: 0 };
+      state.points = { A: 0, B: 0 };
+      state.log.unshift('Tie-Break dimatikan, kembali ke skor normal');
+    } else {
+      state.tieBreak = true;
+      state.points = { A: 0, B: 0 };
+      state.tieBreakPoints = { A: 0, B: 0 };
+      state.log.unshift('🌟 Tie-Break diaktifkan!');
+    }
+    render();
+  }
+
+  function leafMarkers(count){
+    let s = '';
+    for (let i = 0; i < 2; i++){
+      s += i < count ? '🍁' : '<span class="leaf-empty">○</span>';
+    }
+    return s;
+  }
+
+  function computeStatus(){
+    if (state.matchOver){
+      return { text: `🏆 ${teamName(state.winner)} MEMENANGKAN PERTANDINGAN!`, hot: true, over: true };
+    }
+    if (state.tieBreak){
+      const tbA = state.tieBreakPoints.A, tbB = state.tieBreakPoints.B;
+      if (tbA >= 5 && tbB >= 5){
+        if (tbA === tbB) return { text: `Tie-Break ${tbA}-${tbB} — Selisih 2 poin!`, hot: true };
+        const leader = tbA > tbB ? 'A' : 'B';
+        const nextWins = (tbA >= 6 || tbB >= 6) && Math.abs(tbA - tbB) === 1;
+        if (nextWins) return { text: `Tie-Break — Match Point ${teamName(leader)}!`, hot: true };
+      }
+      return { text: `Tie-Break berlangsung (${tbA}-${tbB})`, hot: false };
+    }
+    const a = state.points.A, b = state.points.B;
+    if (a >= 3 && b >= 3 && a === b){
+      return state.golden
+        ? { text: '🌟 Golden Point — poin berikutnya menentukan game!', hot: true }
+        : { text: 'Deuce', hot: false };
+    }
+    for (const t of ['A','B']){
+      if (willWinGame(t)){
+        if (willWinSet(t)){
+          if (willWinMatch(t)) return { text: `Match Point — ${teamName(t)}`, hot: true };
+          return { text: `Set Point — ${teamName(t)}`, hot: true };
+        }
+        return { text: `Game Point — ${teamName(t)}`, hot: true };
+      }
+    }
+    return { text: 'Pertandingan berlangsung', hot: false };
+  }
+
+  function escapeHtml(s){
+    return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function autoResize(el){
+    el.style.height = 'auto';
+    el.style.height = el.scrollHeight + 'px';
+  }
+
+  function render(){
+    els.board.classList.toggle('tie-break-active', state.tieBreak);
+
+    if (state.matchOver){
+      els.setA.textContent = '–';
+      els.setB.textContent = '–';
+    } else {
+      els.setA.textContent = state.games.A;
+      els.setB.textContent = state.games.B;
+      els.setA.className = 'set-cell live';
+      els.setB.className = 'set-cell live';
+    }
+
+    if (state.tieBreak && !state.matchOver){
+      const tbA = state.tieBreakPoints.A, tbB = state.tieBreakPoints.B;
+      els.tbA.textContent = tbA;
+      els.tbB.textContent = tbB;
+      els.tbA.className = 'tb-cell tb-active';
+      els.tbB.className = 'tb-cell tb-active';
+    } else {
+      els.tbA.textContent = '–';
+      els.tbB.textContent = '–';
+      els.tbA.className = 'tb-cell';
+      els.tbB.className = 'tb-cell';
+    }
+
+    if (state.matchOver){
+      els.pointsA.textContent = '–';
+      els.pointsB.textContent = '–';
+      els.pointsA.className = 'points-cell';
+      els.pointsB.className = 'points-cell';
+    } else if (state.tieBreak){
+      els.pointsA.textContent = '–';
+      els.pointsB.textContent = '–';
+      els.pointsA.className = 'points-cell hidden';
+      els.pointsB.className = 'points-cell hidden';
+    } else {
+      const d = pointsDisplay();
+      setFlip(els.pointsA, d.A, 'A');
+      setFlip(els.pointsB, d.B, 'B');
+    }
+
+    els.serverDotA.classList.toggle('active', state.server === 'A' && !state.matchOver);
+    els.serverDotB.classList.toggle('active', state.server === 'B' && !state.matchOver);
+
+    els.leavesA.innerHTML = leafMarkers(state.setsWon.A);
+    els.leavesB.innerHTML = leafMarkers(state.setsWon.B);
+
+    const st = computeStatus();
+    els.statusBanner.textContent = st.text;
+    els.statusBanner.classList.toggle('hot', !!st.hot && !st.over);
+    els.statusBanner.classList.toggle('match-over', !!st.over);
+
+    els.btnA.disabled = state.matchOver;
+    els.btnB.disabled = state.matchOver;
+    els.btnAName.textContent = teamName('A');
+    els.btnBName.textContent = teamName('B');
+    els.undoBtn.disabled = undoStack.length === 0;
+
+    els.goldenToggle.checked = state.golden;
+    els.tieBreakToggle.checked = state.tieBreak;
+
+    els.logList.innerHTML = state.log.slice(0, 40).map(l => `<li>${escapeHtml(l)}</li>`).join('');
+  }
+
+  function setFlip(el, val, key){
+    el.textContent = val;
+    if (prevDisplay[key] !== val){
+      el.classList.remove('flip');
+      void el.offsetWidth;
+      el.classList.add('flip');
+      prevDisplay[key] = val;
+    }
+  }
+
+  function exportToExcel(){
+    const d = pointsDisplay();
+    const wb = XLSX.utils.book_new();
+
+    const summary = [
+      ['MAPLE PADEL SCORING — HASIL PERTANDINGAN'],
+      [],
+      ['Tanggal', new Date().toLocaleString('id-ID')],
+      ['Mode Golden Point', state.golden ? 'Aktif' : 'Nonaktif'],
+      ['Mode Tie-Break', state.tieBreak ? 'Aktif' : 'Nonaktif'],
+      [],
+      ['Tim', 'Set (Game)', 'Tie-Break', 'Poin Saat Ini', 'Set Dimenangkan'],
+      [teamName('A'), state.games.A, state.tieBreak ? state.tieBreakPoints.A : '-', state.matchOver ? '-' : d.A, state.setsWon.A],
+      [teamName('B'), state.games.B, state.tieBreak ? state.tieBreakPoints.B : '-', state.matchOver ? '-' : d.B, state.setsWon.B],
+      [],
+      ['Status', state.matchOver ? `${teamName(state.winner)} MEMENANGKAN PERTANDINGAN` : computeStatus().text]
+    ];
+    const ws1 = XLSX.utils.aoa_to_sheet(summary);
+    ws1['!cols'] = [{ wch: 22 },{ wch: 14 },{ wch: 12 },{ wch: 16 },{ wch: 18 }];
+    XLSX.utils.book_append_sheet(wb, ws1, 'Hasil Pertandingan');
+
+    const logRows = [['No', 'Kejadian']];
+    state.log.slice().reverse().forEach((l, i) => logRows.push([i + 1, l]));
+    const ws2 = XLSX.utils.aoa_to_sheet(logRows);
+    ws2['!cols'] = [{ wch: 6 },{ wch: 55 }];
+    XLSX.utils.book_append_sheet(wb, ws2, 'Riwayat Poin');
+
+    const fname = `Maple_Padel_${teamName('A')}_vs_${teamName('B')}`
+      .replace(/[^a-zA-Z0-9_ ]+/g, '')
+      .replace(/\s+/g, '_') + '.xlsx';
+    XLSX.writeFile(wb, fname);
+  }
+
+  els.nameA.addEventListener('input', function(){
+    state.teamA = this.value;
+    els.btnAName.textContent = teamName('A');
+    autoResize(this);
+  });
+  els.nameB.addEventListener('input', function(){
+    state.teamB = this.value;
+    els.btnBName.textContent = teamName('B');
+    autoResize(this);
+  });
+  els.nameA.addEventListener('keydown', function(e){ if (e.key === 'Enter') e.preventDefault(); });
+  els.nameB.addEventListener('keydown', function(e){ if (e.key === 'Enter') e.preventDefault(); });
+
+  els.btnA.addEventListener('click', () => addPoint('A'));
+  els.btnB.addEventListener('click', () => addPoint('B'));
+  els.undoBtn.addEventListener('click', undo);
+  els.resetBtn.addEventListener('click', resetMatch);
+  els.goldenToggle.addEventListener('change', e => { state.golden = e.target.checked; render(); });
+  els.tieBreakToggle.addEventListener('change', toggleTieBreak);
+  els.serverDotA.addEventListener('click', () => { state.server = 'A'; render(); });
+  els.serverDotB.addEventListener('click', () => { state.server = 'B'; render(); });
+  els.exportBtn.addEventListener('click', exportToExcel);
+
+  autoResize(els.nameA);
+  autoResize(els.nameB);
+  render();
+})();
+</script>
+</body>
+</html>
